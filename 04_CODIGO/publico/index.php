@@ -1,14 +1,27 @@
 <?php
 declare(strict_types=1);
 
+ini_set('session.gc_maxlifetime', '14400');
 session_start();
+$ultimaActividad = $_SESSION['ultima_actividad'] ?? null;
+if (is_int($ultimaActividad) && time() - $ultimaActividad > 14400) {
+    $_SESSION = [];
+    session_regenerate_id(true);
+    $_SESSION['sesion_expirada'] = true;
+}
+$_SESSION['ultima_actividad'] = time();
 
 $pdo = require dirname(__DIR__) . '/configuracion/base_datos.php';
 
 require dirname(__DIR__) . '/app/modelos/Producto.php';
+require dirname(__DIR__) . '/app/modelos/Pedido.php';
+require dirname(__DIR__) . '/app/modelos/Venta.php';
 require dirname(__DIR__) . '/app/modelos/Usuario.php';
 require dirname(__DIR__) . '/app/controladores/ProductoControlador.php';
+require dirname(__DIR__) . '/app/controladores/TiendaControlador.php';
+require dirname(__DIR__) . '/app/controladores/PedidoControlador.php';
 require dirname(__DIR__) . '/app/controladores/AccesoControlador.php';
+require dirname(__DIR__) . '/app/controladores/VentaControlador.php';
 
 function exigirRol(string $rol): void
 {
@@ -19,7 +32,12 @@ function exigirRol(string $rol): void
 
     if ($_SESSION['usuario']['rol'] !== $rol) {
         http_response_code(403);
-        exit('No tienes permiso para acceder a esta sección.');
+        $rolActual = $_SESSION['usuario']['rol'] === 'administrador'
+            ? 'administrador'
+            : 'cliente';
+        $rolSolicitado = $rol === 'administrador' ? 'administración' : 'clientes';
+        require dirname(__DIR__) . '/app/vistas/acceso/sin_acceso.php';
+        exit;
     }
 }
 
@@ -36,13 +54,100 @@ $rutas = [
         'index' => static function () use ($pdo): void {
             (new ProductoController(new Producto($pdo)))->index();
         },
+        'administrar' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->administrar();
+        },
+        'nuevo' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->nuevo();
+        },
+        'guardar' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->guardar();
+        },
+        'imagen' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->actualizarImagen();
+        },
+    ],
+    'tienda' => [
+        'index' => static function () use ($pdo): void {
+            exigirRol('cliente');
+            (new TiendaControlador(new Producto($pdo), new Pedido($pdo)))->index();
+        },
+        'agregar' => static function () use ($pdo): void {
+            exigirRol('cliente');
+            (new TiendaControlador(new Producto($pdo), new Pedido($pdo)))->agregar();
+        },
+        'actualizar' => static function () use ($pdo): void {
+            exigirRol('cliente');
+            (new TiendaControlador(new Producto($pdo), new Pedido($pdo)))->actualizar();
+        },
+        'quitar' => static function () use ($pdo): void {
+            exigirRol('cliente');
+            (new TiendaControlador(new Producto($pdo), new Pedido($pdo)))->quitar();
+        },
+        'finalizar' => static function () use ($pdo): void {
+            exigirRol('cliente');
+            (new TiendaControlador(new Producto($pdo), new Pedido($pdo)))->finalizar();
+        },
+        'pedido' => static function () use ($pdo): void {
+            exigirRol('cliente');
+            (new TiendaControlador(new Producto($pdo), new Pedido($pdo)))->pedido();
+        },
+        'cancelarPedido' => static function () use ($pdo): void {
+            exigirRol('cliente');
+            (new TiendaControlador(new Producto($pdo), new Pedido($pdo)))->cancelarPedido();
+        },
+    ],
+    'ventas' => [
+        'caja' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new VentaControlador(new Producto($pdo), new Venta($pdo)))->caja();
+        },
+        'finalizar' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new VentaControlador(new Producto($pdo), new Venta($pdo)))->finalizar();
+        },
+        'finalizada' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new VentaControlador(new Producto($pdo), new Venta($pdo)))->finalizada();
+        },
+        'agregarCodigo' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new VentaControlador(new Producto($pdo), new Venta($pdo)))->agregarCodigo();
+        },
+        'quitar' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new VentaControlador(new Producto($pdo), new Venta($pdo)))->quitar();
+        },
+        'limpiar' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new VentaControlador(new Producto($pdo), new Venta($pdo)))->limpiar();
+        },
     ],
     'admin' => [
-        'inicio' => static function (): void {
+        'inicio' => static function () use ($pdo): void {
             exigirRol('administrador');
 
             $nombre = $_SESSION['usuario']['nombre'];
+            $pedidosNuevos = (new Pedido($pdo))->listarPendientesParaAdministrador();
+            $alertasStock = (new Producto($pdo))->listarAlertasDeStock();
+            $tokenCsrf = $_SESSION['token_csrf'] ??= bin2hex(random_bytes(32));
+            $mensajeAdmin = $_SESSION['mensaje_admin'] ?? null;
+            unset($_SESSION['mensaje_admin']);
             require dirname(__DIR__) . '/app/vistas/administrador/inicio.php';
+        },
+    ],
+    'pedidos' => [
+        'confirmarPago' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new PedidoControlador(new Pedido($pdo)))->confirmarPago();
+        },
+        'cancelar' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new PedidoControlador(new Pedido($pdo)))->cancelar();
         },
     ],
 ];

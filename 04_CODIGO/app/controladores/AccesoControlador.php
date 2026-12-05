@@ -9,7 +9,12 @@ class AccesoControlador
 
     public function iniciar(): void
     {
-        $this->mostrarFormulario();
+        $error = !empty($_SESSION['sesion_expirada'])
+            ? 'Tu sesión terminó por inactividad. Inicia sesión de nuevo.'
+            : null;
+        unset($_SESSION['sesion_expirada']);
+
+        $this->mostrarFormulario($error);
     }
 
     public function autenticar(): void
@@ -68,7 +73,7 @@ class AccesoControlador
             exit;
         }
 
-        header('Location: ?c=productos&a=index');
+        header('Location: ?c=tienda&a=index');
         exit;
     }
 
