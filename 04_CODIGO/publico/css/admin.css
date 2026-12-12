@@ -8,6 +8,16 @@
     box-sizing: border-box;
 }
 
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
 body {
     margin: 0;
     color: var(--ink);
@@ -367,6 +377,104 @@ body {
     background: #da4d0b;
 }
 
+.account-role-note {
+    border-left: 3px solid var(--orange);
+    padding: 10px 12px;
+    color: #6a4d3d;
+    background: #fff6f0;
+    font-size: 12px;
+}
+
+.account-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.account-form-full {
+    grid-column: 1 / -1;
+}
+
+.catalog-shell {
+    max-width: 920px;
+}
+
+.catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.catalog-panel {
+    border: 1px solid #e7e9ed;
+    border-radius: 14px;
+    padding: 22px;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(32, 38, 48, 0.05);
+}
+
+.catalog-panel h2 {
+    margin: 0 0 18px;
+    font-size: 20px;
+}
+
+.catalog-new-form {
+    display: grid;
+    gap: 8px;
+    border-bottom: 1px solid #eceef1;
+    margin-bottom: 18px;
+    padding-bottom: 18px;
+}
+
+.catalog-new-form label {
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.catalog-new-form input,
+.catalog-list input {
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid #dfe2e7;
+    border-radius: 7px;
+    outline: 0;
+    padding: 9px 11px;
+    background: #fbfbfc;
+    font: inherit;
+    font-size: 13px;
+}
+
+.catalog-new-form input:focus,
+.catalog-list input:focus {
+    border-color: rgba(246, 106, 29, 0.75);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(246, 106, 29, 0.09);
+}
+
+.catalog-new-form button,
+.catalog-list button {
+    min-height: 40px;
+    border: 0;
+    border-radius: 7px;
+    padding: 0 14px;
+    color: #fff;
+    background: var(--orange);
+    font-size: 12px;
+    font-weight: 850;
+    cursor: pointer;
+}
+
+.catalog-list {
+    display: grid;
+    gap: 10px;
+}
+
+.catalog-list form {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+}
+
 .access-card {
     position: relative;
     width: min(520px, 100%);
@@ -454,6 +562,18 @@ body {
 
     .product-form {
         padding: 18px 15px;
+    }
+
+    .account-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .account-form-full {
+        grid-column: auto;
+    }
+
+    .catalog-grid {
+        grid-template-columns: 1fr;
     }
 
     .access-card {

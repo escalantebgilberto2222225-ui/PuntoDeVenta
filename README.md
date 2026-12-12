@@ -11,6 +11,9 @@ Las imágenes se configuran al registrar el producto con una ruta de un archivo 
 
 Las sesiones duran hasta cuatro horas de inactividad. Administrador y cliente comparten la sesión del navegador; para probar ambas cuentas a la vez, usa perfiles o ventanas privadas diferentes.
 
+La estructura actual de la base de datos se documenta en
+[MODELO_DE_DATOS.md](MODELO_DE_DATOS.md).
+
 ### Pagos
 
 La base de datos actual admite transferencia y pago al recoger en tienda. El pedido no cobra en línea: el administrador debe verificar el pago y confirmarlo desde su panel. Se recomienda Mercado Pago Checkout Pro para habilitar posteriormente pagos en línea; requiere una cuenta de vendedor y credenciales de prueba guardadas en la configuración local del servidor.

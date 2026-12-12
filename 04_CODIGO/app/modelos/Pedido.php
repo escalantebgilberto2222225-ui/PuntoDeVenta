@@ -19,6 +19,7 @@ class Pedido
                 m.nombre AS marca,
                 e.nombre AS escala,
                 p.precio_venta,
+                p.stock_minimo,
                 c.cantidad,
                 v.stock_disponible
             FROM carrito c
@@ -42,6 +43,7 @@ class Pedido
             $producto['id_producto'] = (int) $producto['id_producto'];
             $producto['cantidad'] = $cantidad;
             $producto['precio_venta'] = $precioCentavos / 100;
+            $producto['stock_minimo'] = (int) $producto['stock_minimo'];
             $producto['stock_disponible'] = (int) $producto['stock_disponible'];
             $producto['subtotal'] = $subtotalCentavos / 100;
             $productos[] = $producto;
@@ -72,10 +74,12 @@ class Pedido
             ]);
             $cantidadActual = $consultaCantidad->fetchColumn();
             $cantidadActual = $cantidadActual === false ? 0 : (int) $cantidadActual;
-            $disponible = $this->obtenerDisponibles([$idProducto])[$idProducto] ?? 0;
+            $disponible = $this->obtenerUnidadesVendibles([$idProducto])[$idProducto] ?? 0;
 
             if ($cantidadActual >= $disponible) {
-                throw new DomainException('No hay más unidades disponibles de este modelo.');
+                throw new DomainException(
+                    'No hay más unidades disponibles para agregar sin bajar del mínimo configurado.'
+                );
             }
 
             $consulta = $this->db->prepare(
@@ -122,9 +126,9 @@ class Pedido
                 throw new DomainException('Este producto ya no está disponible.');
             }
 
-            $disponible = $this->obtenerDisponibles([$idProducto])[$idProducto] ?? 0;
+            $disponible = $this->obtenerUnidadesVendibles([$idProducto])[$idProducto] ?? 0;
             if ($cantidad > $disponible) {
-                throw new DomainException('La cantidad supera las existencias disponibles.');
+                throw new DomainException('La cantidad supera las existencias disponibles para venta; debe conservarse el mínimo configurado.');
             }
 
             $consulta = $this->db->prepare(
@@ -176,7 +180,7 @@ class Pedido
                 $carrito
             );
             $productos = $this->bloquearProductos($idsProducto);
-            $disponibles = $this->obtenerDisponibles($idsProducto);
+            $disponibles = $this->obtenerUnidadesVendibles($idsProducto);
             $lineas = [];
             $totalCentavos = 0;
 
@@ -190,7 +194,7 @@ class Pedido
                 }
 
                 if (($disponibles[$idProducto] ?? 0) < $cantidad) {
-                    throw new DomainException('Las existencias cambiaron. Revisa las cantidades del carrito.');
+                    throw new DomainException('Las existencias cambiaron o llegaron al mínimo. Revisa las cantidades del carrito.');
                 }
 
                 $precioCentavos = $this->aCentavos((string) $producto['precio_venta']);
@@ -436,7 +440,7 @@ class Pedido
     public function buscarParaUsuario(int $idPedido, int $idUsuario): ?array
     {
         $consulta = $this->db->prepare(
-            'SELECT id_pedido, fecha, metodo_pago, tipo_entrega, estado, total
+            'SELECT id_pedido, id_venta, fecha, metodo_pago, tipo_entrega, estado, total
              FROM pedidos
              WHERE id_pedido = :id_pedido AND id_usuario = :id_usuario
              LIMIT 1'
@@ -458,7 +462,7 @@ class Pedido
     public function listarParaUsuario(int $idUsuario): array
     {
         $consulta = $this->db->prepare(
-            'SELECT p.id_pedido, p.fecha, p.metodo_pago, p.estado, p.total,
+            'SELECT p.id_pedido, p.id_venta, p.fecha, p.metodo_pago, p.estado, p.total,
                     dp.cantidad, pr.nombre AS producto
              FROM pedidos p
              JOIN detalle_pedido dp ON dp.id_pedido = p.id_pedido
@@ -539,6 +543,29 @@ class Pedido
         }
 
         return $disponibles;
+    }
+
+    private function obtenerUnidadesVendibles(array $idsProducto): array
+    {
+        [$marcadores, $parametros] = $this->crearMarcadores($idsProducto);
+        $consulta = $this->db->prepare(
+            'SELECT p.id_producto, p.stock_minimo, v.stock_disponible
+             FROM productos p
+             JOIN v_stock_disponible v ON v.id_producto = p.id_producto
+             WHERE p.id_producto IN (' . implode(', ', $marcadores) . ')'
+        );
+        $consulta->execute($parametros);
+
+        $unidadesVendibles = [];
+        foreach ($consulta->fetchAll() as $fila) {
+            $idProducto = (int) $fila['id_producto'];
+            $unidadesVendibles[$idProducto] = max(
+                0,
+                (int) $fila['stock_disponible'] - (int) $fila['stock_minimo']
+            );
+        }
+
+        return $unidadesVendibles;
     }
 
     private function crearMarcadores(array $idsProducto): array

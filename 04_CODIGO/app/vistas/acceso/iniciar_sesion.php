@@ -88,6 +88,11 @@
                     </button>
                 </form>
 
+                <p class="create-account-note">
+                    ¿Aún no tienes cuenta?
+                    <a href="?c=acceso&a=crear">Crear cuenta</a>
+                </p>
+
                 <p class="secure-note">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 3 5 6v5c0 4.8 2.9 8.4 7 10 4.1-1.6 7-5.2 7-10V6l-7-3Z"/>

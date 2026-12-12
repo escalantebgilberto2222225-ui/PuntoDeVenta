@@ -18,6 +18,9 @@
             <nav>
                 <a href="?c=ventas&a=caja">Punto de venta</a>
                 <a href="?c=productos&a=administrar">Productos e inventario</a>
+                <a href="?c=productos&a=catalogos">Catálogo de marcas y escalas</a>
+                <a href="?c=ventas&a=reporteAdministrador">Descargar reporte PDF</a>
+                <a href="?c=admin&a=crearCuenta">Crear cuenta de administrador</a>
             </nav>
         </header>
     <?php if ($mensajeAdmin !== null): ?>

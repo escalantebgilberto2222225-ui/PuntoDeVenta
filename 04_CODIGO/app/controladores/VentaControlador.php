@@ -5,7 +5,8 @@ class VentaControlador
 {
     public function __construct(
         private Producto $producto,
-        private Venta $venta
+        private Venta $venta,
+        private ?Pedido $pedido = null
     )
     {
     }
@@ -81,7 +82,171 @@ class VentaControlador
 
         $ventaFinalizada = $_SESSION['venta_finalizada'];
         unset($_SESSION['venta_finalizada']);
+        $_SESSION['ultima_venta_pdf'] = (int) $ventaFinalizada['id_venta'];
         require dirname(__DIR__) . '/vistas/ventas/finalizada.php';
+    }
+
+    public function descargarTicket(): void
+    {
+        $idEntrada = $_GET['id'] ?? null;
+        $idVenta = is_string($idEntrada)
+            ? filter_var($idEntrada, FILTER_VALIDATE_INT)
+            : false;
+
+        if ($idVenta === false || $idVenta < 1) {
+            http_response_code(400);
+            exit('Venta no válida.');
+        }
+
+        $ultimaVenta = $_SESSION['ultima_venta_pdf'] ?? null;
+        if (!is_int($ultimaVenta) || $ultimaVenta !== $idVenta) {
+            http_response_code(403);
+            exit('No puedes descargar ese ticket.');
+        }
+
+        $venta = $this->venta->obtenerPorId($idVenta);
+        if ($venta === null) {
+            http_response_code(404);
+            exit('Venta no encontrada.');
+        }
+
+        require_once dirname(__DIR__) . '/reportes/GeneradorPdf.php';
+        $pdf = new GeneradorPdf();
+        $pdf->linea('LEONWHEELS', 18);
+        $pdf->linea('TICKET DE VENTA', 14);
+        $pdf->linea('========================================', 9);
+        $pdf->linea('Venta #' . $idVenta, 11);
+        $pdf->linea('Fecha: ' . (string) $venta['fecha'], 9);
+        $pdf->linea('Pago: ' . ucfirst((string) $venta['metodo_pago']), 9);
+        $pdf->linea('Estado: ' . ucfirst((string) $venta['estado']), 9);
+        $pdf->linea('----------------------------------------', 9);
+
+        foreach ($venta['lineas'] as $linea) {
+            $nombre = $this->acortar((string) $linea['nombre'], 28);
+            $pdf->linea($nombre, 9);
+            $cantidad = (int) $linea['cantidad'];
+            $precio = (float) $linea['precio_unitario'];
+            $subtotal = (float) $linea['subtotal'];
+            $pdf->linea(
+                '  ' . $cantidad . ' x $' . number_format($precio, 2)
+                . '                    $' . number_format($subtotal, 2),
+                9
+            );
+            $pdf->linea('  Codigo: ' . (string) $linea['codigo_barras'], 8);
+        }
+
+        $pdf->linea('----------------------------------------', 9);
+        $pdf->linea('TOTAL: $' . number_format((float) $venta['total'], 2), 14);
+        $pdf->linea('========================================', 9);
+        $pdf->linea('Gracias por su compra!', 10);
+
+        $pdf->generar('ticket-venta-' . $idVenta . '.pdf');
+    }
+
+    public function descargarReporteAdministrador(): void
+    {
+        require_once dirname(__DIR__) . '/reportes/GeneradorPdf.php';
+
+        $resumen = $this->venta->obtenerResumenAdministrador();
+        $alertas = $this->producto->listarAlertasDeStock();
+        $inventario = $this->producto->listarParaAdministrador();
+        $pendientes = $this->pedido !== null
+            ? $this->pedido->listarPendientesParaAdministrador()
+            : [];
+
+        $pdf = new GeneradorPdf();
+        $pdf->linea('LEONWHEELS', 18);
+        $pdf->linea('REPORTE GENERAL DE ADMINISTRACION', 14);
+        $pdf->linea('Generado: ' . date('d/m/Y H:i'), 9);
+        $pdf->linea('========================================', 9);
+        $pdf->linea('RESUMEN', 12);
+        $pdf->linea('Ventas registradas: ' . $resumen['ventas'], 10);
+        $pdf->linea('Ventas de hoy: ' . $resumen['ventas_hoy'], 10);
+        $pdf->linea('Importe total: $' . number_format($resumen['importe_total'], 2), 10);
+        $pdf->linea('Importe vendido hoy: $' . number_format($resumen['importe_hoy'], 2), 10);
+        $pdf->linea('Pedidos pendientes: ' . count($pendientes), 10);
+        $pdf->linea('Productos con stock bajo: ' . count($alertas), 10);
+        $pdf->linea('----------------------------------------', 9);
+        $pdf->linea('STOCK BAJO', 12);
+
+        if ($alertas === []) {
+            $pdf->linea('No hay productos con stock bajo.', 10);
+        } else {
+            foreach ($alertas as $producto) {
+                $sinStock = (int) $producto['stock_disponible'] === 0;
+                $pdf->linea(
+                    $this->acortar((string) $producto['nombre'], 31)
+                    . ' | ' . ($sinStock ? 'SIN STOCK' : 'BAJO')
+                    . ' | Disp: ' . (int) $producto['stock_disponible']
+                    . ' | Min: ' . (int) $producto['stock_minimo'],
+                    9
+                );
+            }
+        }
+
+        $pdf->linea('----------------------------------------', 9);
+        $pdf->linea('PEDIDOS PENDIENTES', 12);
+        if ($pendientes === []) {
+            $pdf->linea('No hay pedidos pendientes.', 10);
+        } else {
+            foreach ($pendientes as $pedido) {
+                $pdf->linea(
+                    'Pedido #' . (int) $pedido['id_pedido']
+                    . ' | ' . $this->acortar((string) $pedido['nombre_cliente'], 18)
+                    . ' | $' . number_format((float) $pedido['total'], 2),
+                    9
+                );
+            }
+        }
+
+        $pdf->nuevaPagina();
+        $pdf->linea('REPORTE DE INVENTARIO', 14);
+        $pdf->linea('Generado: ' . date('d/m/Y H:i'), 9);
+        $pdf->linea('========================================', 9);
+
+        foreach ($inventario as $producto) {
+            $estado = (int) $producto['activo'] !== 1
+                ? 'INACTIVO'
+                : ((int) $producto['stock_disponible'] <= (int) $producto['stock_minimo']
+                    ? 'BAJO'
+                    : 'OK');
+            $pdf->linea(
+                $this->acortar((string) $producto['nombre'], 28)
+                . ' | ' . $estado
+                . ' | Disp: ' . (int) $producto['stock_disponible']
+                . ' | Min: ' . (int) $producto['stock_minimo']
+                . ' | $' . number_format((float) $producto['precio_venta'], 2),
+                8
+            );
+        }
+
+        $pdf->nuevaPagina();
+        $pdf->linea('ULTIMAS VENTAS', 14);
+        $pdf->linea('========================================', 9);
+        if ($resumen['recientes'] === []) {
+            $pdf->linea('No hay ventas registradas.', 10);
+        } else {
+            foreach ($resumen['recientes'] as $venta) {
+                $pdf->linea(
+                    'Venta #' . (int) $venta['id_venta']
+                    . ' | ' . (string) $venta['fecha']
+                    . ' | ' . ucfirst((string) $venta['metodo_pago'])
+                    . ' | $' . number_format((float) $venta['total'], 2),
+                    9
+                );
+            }
+        }
+
+        $pdf->generar('reporte-administrador-' . date('Y-m-d') . '.pdf');
+    }
+
+    private function acortar(string $texto, int $longitud): string
+    {
+        $texto = trim($texto);
+        if (strlen($texto) <= $longitud) {
+            return $texto;
+        }
+        return substr($texto, 0, max(0, $longitud - 3)) . '...';
     }
 
     public function agregarCodigo(): void

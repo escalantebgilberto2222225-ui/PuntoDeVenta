@@ -49,9 +49,116 @@ class ProductoController
         $this->redirigirInventario('Se actualizó la imagen del producto.', false);
     }
 
+    public function aumentarStock(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
+        }
+
+        if (!$this->tokenCsrfValido()) {
+            $this->redirigirInventario('La sesión expiró. Recarga el inventario e inténtalo de nuevo.', true);
+        }
+
+        $idEntrada = $_POST['id_producto'] ?? null;
+        $idProducto = is_string($idEntrada) ? filter_var($idEntrada, FILTER_VALIDATE_INT) : false;
+        $cantidadEntrada = $_POST['cantidad'] ?? null;
+        $cantidad = is_string($cantidadEntrada)
+            ? filter_var($cantidadEntrada, FILTER_VALIDATE_INT)
+            : false;
+
+        if ($idProducto === false || $idProducto < 1 || $cantidad === false || $cantidad < 1) {
+            $this->redirigirInventario('Indica un producto y una cantidad válida para aumentar el stock.', true);
+        }
+
+        try {
+            $actualizado = $this->producto->aumentarStock((int) $idProducto, (int) $cantidad);
+        } catch (PDOException $error) {
+            error_log('Error al aumentar el stock: ' . $error->getMessage());
+            $this->redirigirInventario(
+                'No se pudo actualizar el stock. El detalle se guardó en el registro del servidor.',
+                true
+            );
+        }
+
+        if (!$actualizado) {
+            $this->redirigirInventario('No se encontró el producto para actualizar su stock.', true);
+        }
+
+        $this->redirigirInventario('Se agregaron existencias al producto.', false);
+    }
+
+    public function eliminar(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
+        }
+
+        if (!$this->tokenCsrfValido()) {
+            $this->redirigirInventario('La sesión expiró. Recarga el inventario e inténtalo de nuevo.', true);
+        }
+
+        $idEntrada = $_POST['id_producto'] ?? null;
+        $idProducto = is_string($idEntrada) ? filter_var($idEntrada, FILTER_VALIDATE_INT) : false;
+
+        if ($idProducto === false || $idProducto < 1) {
+            $this->redirigirInventario('El producto seleccionado no es válido.', true);
+        }
+
+        try {
+            $eliminado = $this->producto->eliminar((int) $idProducto);
+        } catch (PDOException $error) {
+            error_log('Error al eliminar el producto: ' . $error->getMessage());
+            $this->redirigirInventario(
+                'No se pudo eliminar el producto. El detalle se guardó en el registro del servidor.',
+                true
+            );
+        }
+
+        if (!$eliminado) {
+            $this->redirigirInventario('No se encontró el producto activo que intentas eliminar.', true);
+        }
+
+        $this->redirigirInventario('El producto se eliminó correctamente.', false);
+    }
+
     public function nuevo(): void
     {
         $this->mostrarFormulario();
+    }
+
+    public function catalogos(): void
+    {
+        $catalogos = $this->producto->obtenerCatalogos();
+        $marcas = $catalogos['marcas'];
+        $escalas = $catalogos['escalas'];
+        $_SESSION['token_csrf'] ??= bin2hex(random_bytes(32));
+        $tokenCsrf = $_SESSION['token_csrf'];
+        $mensajeCatalogo = $_SESSION['mensaje_catalogo'] ?? null;
+        unset($_SESSION['mensaje_catalogo']);
+
+        require dirname(__DIR__) . '/vistas/productos/catalogos.php';
+    }
+
+    public function guardarMarca(): void
+    {
+        $this->guardarCatalogo('marca', 'crearMarca');
+    }
+
+    public function actualizarMarca(): void
+    {
+        $this->actualizarCatalogo('marca', 'actualizarMarca', 'id_marca');
+    }
+
+    public function guardarEscala(): void
+    {
+        $this->guardarCatalogo('escala', 'crearEscala');
+    }
+
+    public function actualizarEscala(): void
+    {
+        $this->actualizarCatalogo('escala', 'actualizarEscala', 'id_escala');
     }
 
     public function guardar(): void
@@ -291,6 +398,109 @@ class ProductoController
             'error' => $error,
         ];
         header('Location: ?c=productos&a=administrar');
+        exit;
+    }
+
+    private function guardarCatalogo(
+        string $tipo,
+        string $metodo
+    ): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
+        }
+
+        if (!$this->tokenCsrfValido()) {
+            $this->redirigirCatalogo('La sesión expiró. Recarga la página e inténtalo de nuevo.', true);
+        }
+
+        $nombre = trim((string) ($_POST['nombre'] ?? ''));
+        $longitudMaxima = $tipo === 'marca' ? 50 : 10;
+
+        if ($nombre === '' || strlen($nombre) > $longitudMaxima) {
+            $this->redirigirCatalogo(
+                "Escribe un nombre válido para la {$tipo} (máximo {$longitudMaxima} caracteres).",
+                true
+            );
+        }
+
+        try {
+            $this->producto->{$metodo}($nombre);
+        } catch (PDOException $error) {
+            if ((int) $error->getCode() === 23000) {
+                $this->redirigirCatalogo("La {$tipo} ya existe.", true);
+            }
+
+            error_log("Error al crear {$tipo}: " . $error->getMessage());
+            $this->redirigirCatalogo(
+                "No se pudo guardar la {$tipo}. El detalle se guardó en el registro del servidor.",
+                true
+            );
+        }
+
+        $this->redirigirCatalogo(
+            ucfirst($tipo) . ' agregada correctamente.',
+            false
+        );
+    }
+
+    private function actualizarCatalogo(
+        string $tipo,
+        string $metodo,
+        string $campoId
+    ): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
+        }
+
+        if (!$this->tokenCsrfValido()) {
+            $this->redirigirCatalogo('La sesión expiró. Recarga la página e inténtalo de nuevo.', true);
+        }
+
+        $idEntrada = $_POST[$campoId] ?? null;
+        $id = is_string($idEntrada) ? filter_var($idEntrada, FILTER_VALIDATE_INT) : false;
+        $nombre = trim((string) ($_POST['nombre'] ?? ''));
+        $longitudMaxima = $tipo === 'marca' ? 50 : 10;
+
+        if ($id === false || $id < 1 || $nombre === '' || strlen($nombre) > $longitudMaxima) {
+            $this->redirigirCatalogo(
+                "Los datos de la {$tipo} no son válidos.",
+                true
+            );
+        }
+
+        try {
+            $actualizado = $this->producto->{$metodo}((int) $id, $nombre);
+        } catch (PDOException $error) {
+            if ((int) $error->getCode() === 23000) {
+                $this->redirigirCatalogo("Ya existe una {$tipo} con ese nombre.", true);
+            }
+
+            error_log("Error al actualizar {$tipo}: " . $error->getMessage());
+            $this->redirigirCatalogo(
+                "No se pudo actualizar la {$tipo}. El detalle se guardó en el registro del servidor.",
+                true
+            );
+        }
+
+        if (!$actualizado) {
+            $this->redirigirCatalogo("No se encontró la {$tipo} para actualizar.", true);
+        }
+
+        $this->redirigirCatalogo(
+            ucfirst($tipo) . ' actualizada correctamente.',
+            false
+        );
+    }
+
+    private function redirigirCatalogo(string $texto, bool $error): void
+    {
+        $_SESSION['mensaje_catalogo'] = [
+            'texto' => $texto,
+            'error' => $error,
+        ];
+        header('Location: ?c=productos&a=catalogos');
         exit;
     }
 

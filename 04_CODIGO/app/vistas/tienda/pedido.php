@@ -73,6 +73,12 @@
             <?php if ($pedido['estado'] === 'pendiente'): ?>
                 <p class="payment-note confirmation-note">Este pedido está pendiente de pago; aún no se realizó ningún cobro en línea. El pago por Mercado Pago estará disponible cuando la tienda configure su cuenta.</p>
             <?php endif; ?>
+            <?php if ($pedido['estado'] === 'pagado' && !empty($pedido['id_venta'])): ?>
+                <a class="checkout-button confirmation-button"
+                    href="?c=tienda&a=descargarTicket&id=<?= (int) $pedido['id_pedido'] ?>">
+                    Descargar ticket de compra en PDF
+                </a>
+            <?php endif; ?>
             <?php if ($pedido['estado'] === 'pendiente'): ?>
                 <form method="post" action="?c=tienda&a=cancelarPedido">
                     <input type="hidden" name="token_csrf" value="<?= htmlspecialchars($tokenCsrf, ENT_QUOTES, 'UTF-8') ?>">

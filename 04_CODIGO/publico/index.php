@@ -49,6 +49,12 @@ $rutas = [
         'autenticar' => static function () use ($pdo): void {
             (new AccesoControlador(new Usuario($pdo)))->autenticar();
         },
+        'crear' => static function () use ($pdo): void {
+            (new AccesoControlador(new Usuario($pdo)))->crear();
+        },
+        'registrar' => static function () use ($pdo): void {
+            (new AccesoControlador(new Usuario($pdo)))->registrar();
+        },
     ],
     'productos' => [
         'index' => static function () use ($pdo): void {
@@ -69,6 +75,34 @@ $rutas = [
         'imagen' => static function () use ($pdo): void {
             exigirRol('administrador');
             (new ProductoController(new Producto($pdo)))->actualizarImagen();
+        },
+        'aumentarStock' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->aumentarStock();
+        },
+        'catalogos' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->catalogos();
+        },
+        'guardarMarca' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->guardarMarca();
+        },
+        'actualizarMarca' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->actualizarMarca();
+        },
+        'guardarEscala' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->guardarEscala();
+        },
+        'actualizarEscala' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->actualizarEscala();
+        },
+        'eliminar' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new ProductoController(new Producto($pdo)))->eliminar();
         },
     ],
     'tienda' => [
@@ -95,6 +129,14 @@ $rutas = [
         'pedido' => static function () use ($pdo): void {
             exigirRol('cliente');
             (new TiendaControlador(new Producto($pdo), new Pedido($pdo)))->pedido();
+        },
+        'descargarTicket' => static function () use ($pdo): void {
+            exigirRol('cliente');
+            (new TiendaControlador(
+                new Producto($pdo),
+                new Pedido($pdo),
+                new Venta($pdo)
+            ))->descargarTicket();
         },
         'cancelarPedido' => static function () use ($pdo): void {
             exigirRol('cliente');
@@ -126,6 +168,18 @@ $rutas = [
             exigirRol('administrador');
             (new VentaControlador(new Producto($pdo), new Venta($pdo)))->limpiar();
         },
+        'ticket' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new VentaControlador(new Producto($pdo), new Venta($pdo)))->descargarTicket();
+        },
+        'reporteAdministrador' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new VentaControlador(
+                new Producto($pdo),
+                new Venta($pdo),
+                new Pedido($pdo)
+            ))->descargarReporteAdministrador();
+        },
     ],
     'admin' => [
         'inicio' => static function () use ($pdo): void {
@@ -138,6 +192,14 @@ $rutas = [
             $mensajeAdmin = $_SESSION['mensaje_admin'] ?? null;
             unset($_SESSION['mensaje_admin']);
             require dirname(__DIR__) . '/app/vistas/administrador/inicio.php';
+        },
+        'crearCuenta' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new AccesoControlador(new Usuario($pdo)))->crearAdministrador();
+        },
+        'registrarCuenta' => static function () use ($pdo): void {
+            exigirRol('administrador');
+            (new AccesoControlador(new Usuario($pdo)))->registrarAdministrador();
         },
     ],
     'pedidos' => [

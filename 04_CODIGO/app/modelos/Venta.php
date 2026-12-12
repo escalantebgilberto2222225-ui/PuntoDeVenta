@@ -131,6 +131,71 @@ class Venta
         }
     }
 
+    public function obtenerPorId(int $idVenta): ?array
+    {
+        $consulta = $this->db->prepare(
+            'SELECT v.id_venta, v.fecha, v.canal, v.metodo_pago, v.estado, v.total,
+                    u.nombre, u.apellido, u.correo
+             FROM ventas v
+             LEFT JOIN usuarios u ON u.id_usuario = v.id_usuario_registra
+             WHERE v.id_venta = :id_venta
+             LIMIT 1'
+        );
+        $consulta->execute(['id_venta' => $idVenta]);
+        $venta = $consulta->fetch();
+
+        if ($venta === false) {
+            return null;
+        }
+
+        $consultaDetalle = $this->db->prepare(
+            'SELECT dv.id_producto, dv.cantidad, dv.precio_unitario, dv.subtotal,
+                    p.codigo_barras, p.nombre
+             FROM detalle_venta dv
+             JOIN productos p ON p.id_producto = dv.id_producto
+             WHERE dv.id_venta = :id_venta
+             ORDER BY p.nombre'
+        );
+        $consultaDetalle->execute(['id_venta' => $idVenta]);
+
+        $venta['lineas'] = $consultaDetalle->fetchAll();
+        return $venta;
+    }
+
+    public function obtenerResumenAdministrador(): array
+    {
+        $totales = $this->db->query(
+            "SELECT COUNT(*) AS ventas,
+                    COALESCE(SUM(total), 0) AS importe_total
+             FROM ventas
+             WHERE estado = 'completada'"
+        )->fetch();
+
+        $hoy = $this->db->query(
+            "SELECT COUNT(*) AS ventas,
+                    COALESCE(SUM(total), 0) AS importe_hoy
+             FROM ventas
+             WHERE estado = 'completada'
+               AND DATE(fecha) = CURDATE()"
+        )->fetch();
+
+        $ventasRecientes = $this->db->query(
+            'SELECT v.id_venta, v.fecha, v.canal, v.metodo_pago, v.total
+             FROM ventas v
+             WHERE v.estado = "completada"
+             ORDER BY v.fecha DESC, v.id_venta DESC
+             LIMIT 20'
+        )->fetchAll();
+
+        return [
+            'ventas' => (int) $totales['ventas'],
+            'importe_total' => (float) $totales['importe_total'],
+            'ventas_hoy' => (int) $hoy['ventas'],
+            'importe_hoy' => (float) $hoy['importe_hoy'],
+            'recientes' => $ventasRecientes,
+        ];
+    }
+
     private function insertarVenta(int $idUsuario, string $metodoPago, string $total): int
     {
         $columnas = $this->obtenerColumnas('ventas');

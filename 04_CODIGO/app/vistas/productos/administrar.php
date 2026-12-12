@@ -8,6 +8,7 @@
     <h1>Productos e inventario</h1>
     <p><a href="?c=admin&a=inicio">Volver al panel</a></p>
     <p><a href="?c=productos&a=nuevo">Registrar producto</a></p>
+    <p><a href="?c=productos&a=catalogos">Catálogo de marcas y escalas</a></p>
 
     <?php if (isset($_GET['creado']) && $_GET['creado'] === '1'): ?>
         <p role="status">El producto se registró correctamente.</p>
@@ -33,7 +34,10 @@
                     <th>Precio</th>
                     <th>Stock físico</th>
                     <th>Disponible</th>
+                    <th>Mínimo de venta</th>
                     <th>Estado</th>
+                    <th>Agregar existencias</th>
+                    <th>Eliminar</th>
                 </tr>
             </thead>
             <tbody>
@@ -66,7 +70,35 @@
                         <td>$<?= number_format((float) $producto['precio_venta'], 2) ?></td>
                         <td><?= (int) $producto['stock'] ?></td>
                         <td><?= (int) $producto['stock_disponible'] ?></td>
+                        <td><?= (int) $producto['stock_minimo'] ?></td>
                         <td><?= ((int) $producto['activo'] === 1) ? 'Activo' : 'Inactivo' ?></td>
+                        <td>
+                            <form method="post" action="?c=productos&a=aumentarStock">
+                                <input type="hidden" name="token_csrf"
+                                    value="<?= htmlspecialchars($tokenCsrf, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="id_producto" value="<?= (int) $producto['id_producto'] ?>">
+                                <label class="sr-only" for="cantidad-<?= (int) $producto['id_producto'] ?>">
+                                    Cantidad que se agregará a <?= htmlspecialchars($producto['nombre'], ENT_QUOTES, 'UTF-8') ?>
+                                </label>
+                                <input id="cantidad-<?= (int) $producto['id_producto'] ?>" name="cantidad"
+                                    type="number" min="1" step="1" required>
+                                <button type="submit">Agregar stock</button>
+                            </form>
+                        </td>
+                        <td>
+                            <?php if ((int) $producto['activo'] === 1): ?>
+                                <form method="post" action="?c=productos&a=eliminar"
+                                    onsubmit="return confirm('¿Eliminar este producto? Ya no aparecerá en la tienda.')">
+                                    <input type="hidden" name="token_csrf"
+                                        value="<?= htmlspecialchars($tokenCsrf, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="id_producto"
+                                        value="<?= (int) $producto['id_producto'] ?>">
+                                    <button type="submit">Eliminar producto</button>
+                                </form>
+                            <?php else: ?>
+                                <span>Producto eliminado</span>
+                            <?php endif; ?>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

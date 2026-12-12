@@ -321,6 +321,71 @@ body {
     stroke-linejoin: round;
 }
 
+.create-account-note {
+    margin: 18px 0 0;
+    color: var(--muted);
+    text-align: center;
+    font-size: 13px;
+}
+
+.create-account-note a {
+    color: var(--orange);
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.create-account-note a:hover {
+    text-decoration: underline;
+}
+
+.create-account-card {
+    width: min(1080px, 100%);
+}
+
+.create-account-card .form-panel {
+    padding: 42px 58px;
+}
+
+.create-account-card .form-heading {
+    margin-bottom: 18px;
+}
+
+.create-account-card .subtitle {
+    margin-bottom: 18px;
+}
+
+.create-account-card .field {
+    margin-bottom: 12px;
+}
+
+.create-account-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 14px;
+}
+
+.create-account-grid .field-full {
+    grid-column: 1 / -1;
+}
+
+.create-account-card .submit-button {
+    margin-top: 14px;
+}
+
+.back-to-login {
+    display: block;
+    margin-top: 14px;
+    color: var(--muted);
+    text-align: center;
+    font-size: 13px;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+.back-to-login:hover {
+    color: var(--orange);
+}
+
 @media (max-width: 760px) {
     .login-page {
         align-items: start;
@@ -368,6 +433,18 @@ body {
 
     .form-heading {
         margin-bottom: 24px;
+    }
+
+    .create-account-card .form-panel {
+        padding: 30px 30px;
+    }
+
+    .create-account-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .create-account-grid .field-full {
+        grid-column: auto;
     }
 }
 

@@ -5,7 +5,8 @@ class TiendaControlador
 {
     public function __construct(
         private Producto $producto,
-        private Pedido $pedido
+        private Pedido $pedido,
+        private ?Venta $venta = null
     ) {
     }
 
@@ -110,6 +111,67 @@ class TiendaControlador
 
         $tokenCsrf = $this->obtenerTokenCsrf();
         require dirname(__DIR__) . '/vistas/tienda/pedido.php';
+    }
+
+    public function descargarTicket(): void
+    {
+        $idPedido = isset($_GET['id']) && is_string($_GET['id'])
+            ? filter_var($_GET['id'], FILTER_VALIDATE_INT)
+            : false;
+
+        if ($idPedido === false || $idPedido < 1) {
+            http_response_code(404);
+            exit('Pedido no encontrado.');
+        }
+
+        $pedido = $this->pedido->buscarParaUsuario((int) $idPedido, $this->idUsuario());
+        if (
+            $pedido === null
+            || $pedido['estado'] !== 'pagado'
+            || empty($pedido['id_venta'])
+            || $this->venta === null
+        ) {
+            http_response_code(404);
+            exit('El ticket no está disponible.');
+        }
+
+        $venta = $this->venta->obtenerPorId((int) $pedido['id_venta']);
+        if ($venta === null) {
+            http_response_code(404);
+            exit('Venta no encontrada.');
+        }
+
+        require_once dirname(__DIR__) . '/reportes/GeneradorPdf.php';
+        $pdf = new GeneradorPdf();
+        $pdf->linea('LEONWHEELS', 18);
+        $pdf->linea('TICKET DE COMPRA', 14);
+        $pdf->linea('========================================', 9);
+        $pdf->linea('Pedido #' . (int) $pedido['id_pedido'], 11);
+        $pdf->linea('Venta #' . (int) $venta['id_venta'], 11);
+        $pdf->linea('Fecha: ' . (string) $venta['fecha'], 9);
+        $pdf->linea('Pago: ' . ucfirst((string) $venta['metodo_pago']), 9);
+        $pdf->linea('----------------------------------------', 9);
+
+        foreach ($venta['lineas'] as $linea) {
+            $nombre = trim((string) $linea['nombre']);
+            if (strlen($nombre) > 28) {
+                $nombre = substr($nombre, 0, 25) . '...';
+            }
+            $pdf->linea($nombre, 9);
+            $pdf->linea(
+                '  ' . (int) $linea['cantidad'] . ' x $'
+                . number_format((float) $linea['precio_unitario'], 2)
+                . '                    $'
+                . number_format((float) $linea['subtotal'], 2),
+                9
+            );
+        }
+
+        $pdf->linea('----------------------------------------', 9);
+        $pdf->linea('TOTAL: $' . number_format((float) $venta['total'], 2), 14);
+        $pdf->linea('========================================', 9);
+        $pdf->linea('Gracias por su compra!', 10);
+        $pdf->generar('ticket-compra-' . (int) $pedido['id_pedido'] . '.pdf');
     }
 
     private function validarPost(): void

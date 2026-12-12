@@ -19,6 +19,7 @@ class Producto
                 e.nombre AS escala,
                 p.precio_venta,
                 p.stock,
+                p.stock_minimo,
                 p.activo,
                 v.stock_disponible
             FROM productos p
@@ -62,6 +63,34 @@ class Producto
         ]);
     }
 
+    public function aumentarStock(int $idProducto, int $cantidad): bool
+    {
+        $consulta = $this->db->prepare(
+            'UPDATE productos
+             SET stock = stock + :cantidad
+             WHERE id_producto = :id_producto'
+        );
+        $consulta->execute([
+            'cantidad' => $cantidad,
+            'id_producto' => $idProducto,
+        ]);
+
+        return $consulta->rowCount() === 1;
+    }
+
+    public function eliminar(int $idProducto): bool
+    {
+        $consulta = $this->db->prepare(
+            'UPDATE productos
+             SET activo = 0
+             WHERE id_producto = :id_producto
+               AND activo = 1'
+        );
+        $consulta->execute(['id_producto' => $idProducto]);
+
+        return $consulta->rowCount() === 1;
+    }
+
     public function obtenerCatalogos(): array
     {
         return [
@@ -75,6 +104,74 @@ class Producto
                 ->query('SELECT id_serie, nombre FROM series ORDER BY nombre')
                 ->fetchAll(),
         ];
+    }
+
+    public function crearMarca(string $nombre): int
+    {
+        $consulta = $this->db->prepare(
+            'INSERT INTO marcas (nombre) VALUES (:nombre)'
+        );
+        $consulta->execute(['nombre' => $nombre]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function actualizarMarca(int $idMarca, string $nombre): bool
+    {
+        $consulta = $this->db->prepare(
+            'UPDATE marcas
+             SET nombre = :nombre
+             WHERE id_marca = :id_marca'
+        );
+        $consulta->execute([
+            'nombre' => $nombre,
+            'id_marca' => $idMarca,
+        ]);
+
+        if ($consulta->rowCount() === 1) {
+            return true;
+        }
+
+        $consultaExistencia = $this->db->prepare(
+            'SELECT 1 FROM marcas WHERE id_marca = :id_marca LIMIT 1'
+        );
+        $consultaExistencia->execute(['id_marca' => $idMarca]);
+
+        return $consultaExistencia->fetch() !== false;
+    }
+
+    public function crearEscala(string $nombre): int
+    {
+        $consulta = $this->db->prepare(
+            'INSERT INTO escalas (nombre) VALUES (:nombre)'
+        );
+        $consulta->execute(['nombre' => $nombre]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function actualizarEscala(int $idEscala, string $nombre): bool
+    {
+        $consulta = $this->db->prepare(
+            'UPDATE escalas
+             SET nombre = :nombre
+             WHERE id_escala = :id_escala'
+        );
+        $consulta->execute([
+            'nombre' => $nombre,
+            'id_escala' => $idEscala,
+        ]);
+
+        if ($consulta->rowCount() === 1) {
+            return true;
+        }
+
+        $consultaExistencia = $this->db->prepare(
+            'SELECT 1 FROM escalas WHERE id_escala = :id_escala LIMIT 1'
+        );
+        $consultaExistencia->execute(['id_escala' => $idEscala]);
+
+        return $consultaExistencia->fetch() !== false;
     }
 
     public function crear(array $datos): void
@@ -201,6 +298,7 @@ class Producto
             LEFT JOIN series s ON s.id_serie = p.id_serie
             JOIN v_stock_disponible v ON v.id_producto = p.id_producto
             WHERE p.activo = 1
+              AND v.stock_disponible > p.stock_minimo
         ';
 
         $parametros = [];

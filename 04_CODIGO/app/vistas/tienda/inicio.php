@@ -154,7 +154,18 @@
                     </div>
                 <?php else: ?>
                     <div class="cart-items">
+                        <?php $carritoPuedeFinalizar = true; ?>
                         <?php foreach ($carrito['productos'] as $producto): ?>
+                            <?php
+                            $unidadesVendibles = max(
+                                0,
+                                (int) $producto['stock_disponible'] - (int) $producto['stock_minimo']
+                            );
+                            $cantidadSuperaDisponible = (int) $producto['cantidad'] > $unidadesVendibles;
+                            if ((int) $producto['activo'] !== 1 || $cantidadSuperaDisponible) {
+                                $carritoPuedeFinalizar = false;
+                            }
+                            ?>
                             <div class="cart-item">
                                 <div class="cart-item-image">
                                     <?php if (!empty($producto['imagen_url'])): ?>
@@ -169,8 +180,8 @@
                                     <p><?= htmlspecialchars($producto['marca'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($producto['escala'], ENT_QUOTES, 'UTF-8') ?></p>
                                     <?php if ((int) $producto['activo'] !== 1): ?>
                                         <p class="cart-warning">Este modelo ya no está disponible. Elimínalo para continuar.</p>
-                                    <?php elseif ((int) $producto['cantidad'] > (int) $producto['stock_disponible']): ?>
-                                        <p class="cart-warning">Ajusta la cantidad a las existencias actuales.</p>
+                                    <?php elseif ($cantidadSuperaDisponible): ?>
+                                        <p class="cart-warning">El producto llegó al mínimo de existencias o ya no hay suficientes unidades para venta. Reduce la cantidad o elimínalo.</p>
                                     <?php endif; ?>
                                     <strong>$<?= number_format($producto['precio_venta'], 2) ?></strong>
                                     <div class="quantity-actions">
@@ -186,7 +197,7 @@
                                             <input type="hidden" name="id_producto" value="<?= (int) $producto['id_producto'] ?>">
                                             <input type="hidden" name="cantidad" value="<?= (int) $producto['cantidad'] + 1 ?>">
                                             <button type="submit" aria-label="Agregar una unidad"
-                                                <?= (int) $producto['activo'] !== 1 || (int) $producto['cantidad'] >= (int) $producto['stock_disponible'] ? 'disabled' : '' ?>>+</button>
+                                                <?= (int) $producto['activo'] !== 1 || (int) $producto['cantidad'] >= $unidadesVendibles ? 'disabled' : '' ?>>+</button>
                                         </form>
                                     </div>
                                 </div>
@@ -218,7 +229,9 @@
                             <option value="pago_en_tienda">Pagar al recoger en tienda</option>
                         </select>
                         <p class="payment-note">El pedido quedará apartado y pendiente de pago. El administrador confirmará contigo el siguiente paso. No se procesa ningún cobro en línea todavía.</p>
-                        <button class="checkout-button" type="submit">Apartar y confirmar pedido <span aria-hidden="true">→</span></button>
+                        <button class="checkout-button" type="submit" <?= !$carritoPuedeFinalizar ? 'disabled' : '' ?>>
+                            Apartar y confirmar pedido <span aria-hidden="true">→</span>
+                        </button>
                     </form>
                 <?php endif; ?>
             </aside>
